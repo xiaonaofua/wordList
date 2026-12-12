@@ -40,7 +40,9 @@ Supabase 免费版有以下限制：
 
 ### 方法 1: 自动运行（推荐）
 
-✅ **已自动启用**，无需任何操作！
+✅ **已自动启用**。第一次使用前，请在 GitHub 仓库的 Settings → Secrets and variables → Actions 中添加：
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
 
 GitHub Actions 会自动执行，你可以在以下位置查看运行历史：
 ```
@@ -58,7 +60,7 @@ npm run ping-supabase
 **预期输出示例**:
 ```
 🔄 正在连接 Supabase...
-📍 URL: https://dcqhsrwojhpoynahkewp.supabase.co
+📍 URL: [hidden]
 ✅ 数据库连接正常
 📊 词汇表记录数: 0
 ✅ 认证服务正常

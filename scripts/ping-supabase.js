@@ -9,9 +9,33 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
+import fs from 'node:fs'
+import path from 'node:path'
 
-const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://dcqhsrwojhpoynahkewp.supabase.co'
-const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRjcWhzcndvamhwb3luYWhrZXdwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTA1MTI2MjUsImV4cCI6MjA2NjA4ODYyNX0.0VEiKPawHosmoUqE3a_P0TENNmXYUBqHhDS1PA0yFL0'
+let supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
+let supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
+
+// 本地備援：若未提供環境變量，從 src/lib/supabase.ts 讀取預設配置（僅本地使用）
+if (!supabaseUrl || !supabaseKey) {
+  try {
+    const supabaseTsPath = path.resolve(process.cwd(), 'src', 'lib', 'supabase.ts')
+    const content = fs.readFileSync(supabaseTsPath, 'utf-8')
+    const urlMatch = content.match(/const\s+supabaseUrl\s*=\s*'([^']+)'/)
+    const keyMatch = content.match(/const\s+supabaseAnonKey\s*=\s*'([^']+)'/)
+    if (urlMatch && keyMatch) {
+      supabaseUrl = supabaseUrl || urlMatch[1]
+      supabaseKey = supabaseKey || keyMatch[1]
+      console.log('ℹ️ 本地加載 Supabase 配置（僅用於手動測試）')
+    }
+  } catch {
+    // 忽略讀取錯誤，保留後續校驗
+  }
+}
+
+if (!supabaseUrl || !supabaseKey) {
+  console.error('缺少環境變量: SUPABASE_URL 或 SUPABASE_ANON_KEY')
+  process.exit(1)
+}
 
 const supabase = createClient(supabaseUrl, supabaseKey)
 

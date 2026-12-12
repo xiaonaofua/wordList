@@ -3,17 +3,16 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import './Auth.css'
 
-type AuthMode = 'login' | 'register' | 'verify'
+type AuthMode = 'login' | 'register'
 
 interface FormData {
   email: string
   password: string
-  username: string
-  verificationCode: string
+  confirmPassword: string
 }
 
 const Auth: React.FC = () => {
-  const { signUp, signIn, sendVerificationCode, verifyCode } = useAuth()
+  const { signUp, signIn } = useAuth()
   const { t } = useLanguage()
   const [mode, setMode] = useState<AuthMode>('login')
   const [loading, setLoading] = useState<boolean>(false)
@@ -23,8 +22,7 @@ const Auth: React.FC = () => {
   const [formData, setFormData] = useState<FormData>({
     email: '',
     password: '',
-    username: '',
-    verificationCode: ''
+    confirmPassword: ''
   })
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>): void => {
@@ -46,71 +44,31 @@ const Auth: React.FC = () => {
     return password.length >= 6
   }
 
-  const handleSendCode = async (): Promise<void> => {
+  const handleRegister = async (): Promise<void> => {
     if (!validateEmail(formData.email)) {
-      setError(t('invalidEmail') || '请输入有效的邮箱地址')
-      return
-    }
-
-    if (!formData.username.trim()) {
-      setError(t('enterUsername') || '请输入用户名')
-      return
-    }
-
-    setLoading(true)
-    setError('')
-
-    const result = await sendVerificationCode(formData.email, formData.username)
-
-    if (result.success) {
-      setSuccess(result.message || t('verificationCodeSent') || '验证码已发送到您的邮箱')
-      setMode('verify')
-    } else {
-      setError(result.message || t('sendCodeError') || '发送验证码失败')
-    }
-
-    setLoading(false)
-  }
-
-  const handleVerifyAndRegister = async (): Promise<void> => {
-    if (!formData.verificationCode) {
-      setError(t('enterVerificationCode') || '请输入验证码')
-      return
-    }
-
-    // 验证验证码
-    const isValid = verifyCode(formData.email, formData.verificationCode)
-
-    if (!isValid) {
-      setError(t('invalidVerificationCode') || '验证码错误')
-      return
-    }
-
-    // 验证码正确，进行注册
-    if (!formData.username.trim()) {
-      setError(t('enterUsername') || '请输入用户名')
+      setError(t('invalidEmail'))
       return
     }
 
     if (!validatePassword(formData.password)) {
-      setError(t('passwordTooShort') || '密码至少需要6位字符')
+      setError(t('passwordTooShort'))
+      return
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      setError(t('passwordMismatch'))
       return
     }
 
     setLoading(true)
     setError('')
 
-    const { error } = await signUp(formData.email, formData.password, formData.username)
+    const { error } = await signUp(formData.email, formData.password)
 
     if (error) {
-      setError(error.message || t('registerError') || '注册失败')
+      setError(error.message || t('registerError'))
     } else {
-      setSuccess(t('registerSuccess') || '注册成功！请检查邮箱确认账户')
-      // 注册成功后切换到登录模式
-      setTimeout(() => {
-        setMode('login')
-        setSuccess('')
-      }, 2000)
+      setSuccess(t('registerSuccess'))
     }
 
     setLoading(false)
@@ -118,12 +76,12 @@ const Auth: React.FC = () => {
 
   const handleLogin = async (): Promise<void> => {
     if (!validateEmail(formData.email)) {
-      setError(t('invalidEmail') || '请输入有效的邮箱地址')
+      setError(t('invalidEmail'))
       return
     }
 
     if (!formData.password) {
-      setError(t('enterPassword') || '请输入密码')
+      setError(t('enterPassword'))
       return
     }
 
@@ -133,7 +91,14 @@ const Auth: React.FC = () => {
     const { error } = await signIn(formData.email, formData.password)
 
     if (error) {
-      setError(error.message || t('loginError') || '登录失败')
+      // 友好化错误消息
+      if (error.message.includes('Invalid login credentials')) {
+        setError(t('invalidCredentials'))
+      } else if (error.message.includes('Email not confirmed')) {
+        setError(t('emailNotConfirmed'))
+      } else {
+        setError(error.message || t('loginError'))
+      }
     }
 
     setLoading(false)
@@ -144,91 +109,77 @@ const Auth: React.FC = () => {
 
     if (mode === 'login') {
       handleLogin()
-    } else if (mode === 'register') {
-      handleSendCode()
-    } else if (mode === 'verify') {
-      handleVerifyAndRegister()
+    } else {
+      handleRegister()
     }
+  }
+
+  const switchMode = (): void => {
+    setMode(mode === 'login' ? 'register' : 'login')
+    setError('')
+    setSuccess('')
+    setFormData({
+      email: '',
+      password: '',
+      confirmPassword: ''
+    })
   }
 
   return (
     <div className="auth-container">
       <div className="auth-card">
         <div className="auth-header">
-          <h2>
-            {mode === 'login' && (t('login') || '登录')}
-            {mode === 'register' && (t('register') || '注册')}
-            {mode === 'verify' && (t('verifyEmail') || '验证邮箱')}
-          </h2>
-          <p>
-            {mode === 'login' && (t('loginSubtitle') || '登录您的账户以同步词汇')}
-            {mode === 'register' && (t('registerSubtitle') || '创建账户以开始学习')}
-            {mode === 'verify' && (t('verifySubtitle') || '请输入发送到邮箱的验证码')}
-          </p>
+          <div className="auth-logo">
+            <span className="auth-logo-icon">📚</span>
+          </div>
+          <h2>{mode === 'login' ? t('login') : t('register')}</h2>
+          <p>{mode === 'login' ? t('loginSubtitle') : t('registerSubtitle')}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
-          {mode !== 'verify' && (
-            <div className="form-group">
-              <label htmlFor="email">{t('email') || '邮箱'}</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={formData.email}
-                onChange={handleInputChange}
-                placeholder={t('emailPlaceholder') || '请输入邮箱地址'}
-                required
-                disabled={loading}
-              />
-            </div>
-          )}
+          <div className="form-group">
+            <label htmlFor="email">{t('email')}</label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              value={formData.email}
+              onChange={handleInputChange}
+              placeholder={t('emailPlaceholder')}
+              required
+              disabled={loading}
+              autoComplete="email"
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="password">{t('password')}</label>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              value={formData.password}
+              onChange={handleInputChange}
+              placeholder={t('passwordPlaceholder')}
+              required
+              disabled={loading}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            />
+          </div>
 
           {mode === 'register' && (
             <div className="form-group">
-              <label htmlFor="username">{t('username') || '用户名'}</label>
-              <input
-                type="text"
-                id="username"
-                name="username"
-                value={formData.username}
-                onChange={handleInputChange}
-                placeholder={t('usernamePlaceholder') || '请输入用户名'}
-                required
-                disabled={loading}
-              />
-            </div>
-          )}
-
-          {(mode === 'login' || mode === 'verify') && (
-            <div className="form-group">
-              <label htmlFor="password">{t('password') || '密码'}</label>
+              <label htmlFor="confirmPassword">{t('confirmPassword')}</label>
               <input
                 type="password"
-                id="password"
-                name="password"
-                value={formData.password}
+                id="confirmPassword"
+                name="confirmPassword"
+                value={formData.confirmPassword}
                 onChange={handleInputChange}
-                placeholder={t('passwordPlaceholder') || '请输入密码'}
+                placeholder={t('confirmPasswordPlaceholder')}
                 required
                 disabled={loading}
-              />
-            </div>
-          )}
-
-          {mode === 'verify' && (
-            <div className="form-group">
-              <label htmlFor="verificationCode">{t('verificationCode') || '验证码'}</label>
-              <input
-                type="text"
-                id="verificationCode"
-                name="verificationCode"
-                value={formData.verificationCode}
-                onChange={handleInputChange}
-                placeholder={t('verificationCodePlaceholder') || '请输入6位验证码'}
-                maxLength={6}
-                required
-                disabled={loading}
+                autoComplete="new-password"
               />
             </div>
           )}
@@ -250,53 +201,22 @@ const Auth: React.FC = () => {
             className="auth-submit-btn"
             disabled={loading}
           >
-            {loading ? (t('loading') || '处理中...') : (
-              <>
-                {mode === 'login' && (t('loginButton') || '登录')}
-                {mode === 'register' && (t('sendCode') || '发送验证码')}
-                {mode === 'verify' && (t('completeRegister') || '完成注册')}
-              </>
-            )}
+            {loading ? t('loading') : (mode === 'login' ? t('loginButton') : t('registerButton'))}
           </button>
         </form>
 
         <div className="auth-footer">
-          {mode === 'login' ? (
-            <p>
-              {t('noAccount') || '还没有账户？'}{' '}
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => setMode('register')}
-                disabled={loading}
-              >
-                {t('registerNow') || '立即注册'}
-              </button>
-            </p>
-          ) : mode === 'register' ? (
-            <p>
-              {t('hasAccount') || '已有账户？'}{' '}
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => setMode('login')}
-                disabled={loading}
-              >
-                {t('loginNow') || '立即登录'}
-              </button>
-            </p>
-          ) : (
-            <p>
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => setMode('register')}
-                disabled={loading}
-              >
-                {t('resendCode') || '重新发送验证码'}
-              </button>
-            </p>
-          )}
+          <p>
+            {mode === 'login' ? t('noAccount') : t('hasAccount')}{' '}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={switchMode}
+              disabled={loading}
+            >
+              {mode === 'login' ? t('registerNow') : t('loginNow')}
+            </button>
+          </p>
         </div>
       </div>
     </div>

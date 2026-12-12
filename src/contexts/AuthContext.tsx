@@ -1,19 +1,11 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
-import {
-  sendVerificationEmail,
-  generateVerificationCode,
-  storeVerificationCode,
-  verifyCode as verifyVerificationCode,
-  initializeEmailService
-} from '../services/emailService'
 import type {
   AuthContextType,
   User,
   Session,
   AuthResponse,
-  DeleteAccountResult,
-  EmailResponse
+  DeleteAccountResult
 } from '../types'
 
 // 创建认证上下文
@@ -30,9 +22,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [session, setSession] = useState<Session | null>(null)
 
   useEffect(() => {
-    // 初始化邮件服务
-    initializeEmailService()
-
     // 获取初始会话
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
@@ -52,17 +41,14 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     return () => subscription.unsubscribe()
   }, [])
 
-  // 注册函数
-  const signUp = async (email: string, password: string, username: string): Promise<AuthResponse> => {
+  // 注册函数 - 使用 Supabase 内置邮箱验证
+  const signUp = async (email: string, password: string): Promise<AuthResponse> => {
     try {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          data: {
-            username: username,
-            display_name: username
-          }
+          emailRedirectTo: window.location.origin + '/wordList/'
         }
       })
 
@@ -87,9 +73,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       // 检查用户是否已被标记为删除
       const user = data.user
       if (user?.user_metadata?.deleted || user?.user_metadata?.status === 'deleted') {
-        // 如果用户已被标记删除，立即登出并拒绝登录
         await supabase.auth.signOut()
-        throw new Error('此账户已被删除，无法登录。如有疑问请联系管理员。')
+        throw new Error('此账户已被删除，无法登录。')
       }
 
       return { data, error: null }
@@ -114,7 +99,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   // 删除账户函数
   const deleteAccount = async (): Promise<DeleteAccountResult> => {
     try {
-      // 获取当前用户
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) {
         throw new Error('用户未登录')
@@ -133,13 +117,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
       // 尝试使用数据库函数删除账户
       try {
-        // 方法1：尝试完全删除账户
         const { data: deleteResult, error: rpcError } = await supabase.rpc('delete_user_account', {
           user_id: user.id
         })
 
         if (!rpcError && deleteResult?.success) {
-          // 删除成功，立即登出
           await signOut()
           return {
             success: true,
@@ -151,25 +133,24 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         console.log('完全删除方法失败，尝试标记删除:', rpcError)
       }
 
-      // 方法2：使用备用函数标记删除
+      // 备用：标记删除
       try {
         const { data: markResult, error: markError } = await supabase.rpc('mark_user_deleted')
 
         if (!markError && markResult?.success) {
-          // 标记删除成功，立即登出
           await signOut()
           return {
             success: true,
-            message: markResult.message || '账户已标记为删除，请联系管理员完成最终删除',
+            message: markResult.message || '账户已标记为删除',
             requiresAdminAction: markResult.requires_admin,
             deleted_words: markResult.deleted_words
           }
         }
       } catch (markError) {
-        console.log('标记删除方法失败，使用客户端方法:', markError)
+        console.log('标记删除方法失败:', markError)
       }
 
-      // 方法3：客户端标记删除（最后备用方案）
+      // 最后备用：客户端标记
       const { error: updateError } = await supabase.auth.updateUser({
         data: {
           deleted: true,
@@ -182,13 +163,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         throw new Error('无法标记账户删除状态：' + updateError.message)
       }
 
-      // 立即登出用户
       await signOut()
 
-      // 返回需要管理员完成删除的消息
       return {
         success: true,
-        message: '账户数据已清理并标记为删除。您已被登出，请联系管理员完成最终删除。',
+        message: '账户数据已清理并标记为删除。',
         requiresAdminAction: true
       }
 
@@ -201,35 +180,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
   }
 
-  // 发送验证码到邮箱
-  const sendVerificationCode = async (email: string, username: string = ''): Promise<EmailResponse> => {
-    try {
-      // 生成6位数验证码
-      const code = generateVerificationCode()
-
-      // 存储验证码用于后续验证
-      storeVerificationCode(email, code)
-
-      // 发送邮件
-      const result = await sendVerificationEmail(email, code, username)
-
-      if (result.success) {
-        return { success: true, message: result.message }
-      } else {
-        return { success: false, message: result.message }
-      }
-    } catch (error) {
-      console.error('Send verification code error:', error)
-      return { success: false, message: '发送验证码失败，请稍后重试' }
-    }
-  }
-
-  // 验证验证码
-  const verifyCode = (email: string, inputCode: string): boolean => {
-    const result = verifyVerificationCode(email, inputCode)
-    return result.valid
-  }
-
   const value: AuthContextType = {
     user,
     session,
@@ -237,9 +187,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     signUp,
     signIn,
     signOut,
-    deleteAccount,
-    sendVerificationCode,
-    verifyCode
+    deleteAccount
   }
 
   return (

@@ -63,27 +63,35 @@ if (useCloudStorage()) {
 
 ### Authentication System
 
-**Entry Point**: `src/contexts/AuthContext.jsx`
+**Entry Point**: `src/contexts/AuthContext.tsx`
+
+**Authentication Method**: Supabase 内置邮箱验证
 
 **Flow**:
-1. Register: Email → 6-digit verification code → Password
-2. Login: Email + Password → JWT Token
-3. Session: Auto-refresh via Supabase
-4. Data Isolation: Row Level Security (RLS)
+1. 用户输入邮箱 + 密码注册
+2. Supabase 自动发送确认邮件
+3. 用户点击邮件中的确认链接
+4. 确认后即可登录
+5. Session: Auto-refresh via Supabase
+6. Data Isolation: Row Level Security (RLS)
 
 **Key Functions**:
-- `signUp()`, `signIn()`, `signOut()`, `deleteAccount()`
-- `sendVerificationCode()`, `verifyCode()`
+- `signUp(email, password)` - 注册（自动发送确认邮件）
+- `signIn(email, password)` - 登录
+- `signOut()` - 登出
+- `deleteAccount()` - 删除账户
 
-**Email Service**: `src/services/emailService.js` (EmailJS integration)
+**Supabase 配置**:
+- Authentication → Email Templates: 可自定义确认邮件模板
+- Authentication → URL Configuration: 设置 Site URL 和 Redirect URLs
 
 ### Context System (React Context API)
 
 Three global contexts provide app-wide state:
 
-1. **AuthContext** (`src/contexts/AuthContext.jsx`)
-   - User authentication state
-   - `useAuth()` → `{ user, loading, signIn, signOut, ... }`
+1. **AuthContext** (`src/contexts/AuthContext.tsx`)
+   - User authentication state (Supabase Email Auth)
+   - `useAuth()` → `{ user, loading, signUp, signIn, signOut, deleteAccount }`
 
 2. **LanguageContext** (`src/contexts/LanguageContext.jsx`)
    - i18n support (en/zh)
@@ -107,7 +115,7 @@ App.jsx (Context Providers: Theme → Language → Auth)
 │   │   ├── WordList (词汇列表 + 搜索)
 │   │   └── WordStats (统计信息)
 │   └── Footer
-└── Auth (Login/Register UI)
+└── Auth (Email/Password Login & Register UI)
 ```
 
 **Key Props Pattern**:
@@ -214,9 +222,9 @@ build: {
 
 ### Modifying Authentication Flow
 
-- Main logic in `src/contexts/AuthContext.jsx`
-- UI components in `src/components/Auth.jsx`
-- Email service in `src/services/emailService.js`
+- Main logic in `src/contexts/AuthContext.tsx`
+- UI components in `src/components/Auth.tsx`
+- Supabase handles email verification automatically
 
 ### Theme Customization
 
@@ -232,7 +240,6 @@ build: {
 - ✅ `tsconfig.json` with strict mode enabled
 - ✅ Complete type system in `src/types/index.ts` (45+ types)
 - ✅ All utils files converted (5 files)
-- ✅ All services files converted (1 file)
 - ✅ All lib files converted (1 file)
 - ✅ All contexts converted (3 files)
 - ✅ All components converted (10 files)

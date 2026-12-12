@@ -146,27 +146,6 @@ export interface SupabaseError {
 }
 
 // ============================================
-// 邮件服务相关类型定义
-// ============================================
-
-export interface EmailServiceConfig {
-  serviceId: string
-  templateId: string
-  publicKey: string
-}
-
-export interface VerificationEmailParams {
-  to_email: string
-  to_name: string
-  verification_code: string
-}
-
-export interface EmailResponse {
-  success: boolean
-  message: string
-}
-
-// ============================================
 // 组件 Props 类型定义
 // ============================================
 
@@ -197,12 +176,10 @@ export interface AuthContextType {
   user: User | null
   session: Session | null
   loading: boolean
-  signUp: (email: string, password: string, username: string) => Promise<AuthResponse>
+  signUp: (email: string, password: string) => Promise<AuthResponse>
   signIn: (email: string, password: string) => Promise<AuthResponse>
   signOut: () => Promise<{ error: AuthError | null }>
   deleteAccount: () => Promise<DeleteAccountResult>
-  sendVerificationCode: (email: string, username?: string) => Promise<EmailResponse>
-  verifyCode: (email: string, inputCode: string) => boolean
 }
 
 export interface LanguageContextType {
